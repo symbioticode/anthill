@@ -33,8 +33,12 @@ echo "🔗 Mise à jour de l'URL distante vers SSH..."
 git remote set-url origin git@github.com:symbioticode/$REPO_NAME.git
 
 # === CONFIGURATION GPG ===
-echo "🔏 Génération de la clé GPG RSA 4096..."
-gpg --batch --gen-key <<EOF
+echo "🔍 Recherche de la clé GPG disponible..."
+GPG_KEY_ID=$(gpg --list-secret-keys --keyid-format=long "$EMAIL" 2>/dev/null | grep sec | awk '{print $2}' | cut -d'/' -f2)
+
+if [ -z "$GPG_KEY_ID" ]; then
+  echo "🔏 Aucune clé GPG trouvée pour $EMAIL. Génération d'une nouvelle clé..."
+  gpg --batch --gen-key <<EOF
 %no-protection
 Key-Type: RSA
 Key-Length: 4096
@@ -44,23 +48,35 @@ Name-Real: $NAME
 Name-Email: $EMAIL
 Expire-Date: 0
 EOF
+  GPG_KEY_ID=$(gpg --list-secret-keys --keyid-format=long "$EMAIL" | grep sec | awk '{print $2}' | cut -d'/' -f2)
+fi
 
-echo "🔍 Récupération de l'ID de la clé GPG..."
-GPG_KEY_ID=$(gpg --list-secret-keys --keyid-format=long "$EMAIL" | grep sec | awk '{print $2}' | cut -d'/' -f2)
-
-echo "🧷 Configuration Git pour signer les commits..."
+echo "🧷 Configuration Git avec la clé GPG $GPG_KEY_ID..."
 git config --global user.name "$NAME"
 git config --global user.email "$EMAIL"
 git config --global user.signingkey "$GPG_KEY_ID"
 git config --global commit.gpgsign true
+git config --global gpg.program gpg
 
 echo "📋 Clé publique GPG :"
 gpg --armor --export "$EMAIL"
-
 echo "👉 Ajoutez-la à GitHub : https://github.com/settings/keys"
 
-# === PUSH INITIAL ===
-echo "🚀 Push de la branche vers GitHub..."
+# === TEST DE SIGNATURE ===
+echo "🧪 Test de signature GPG..."
+export GPG_TTY=$(tty)
+echo "test" | gpg --local-user "$GPG_KEY_ID" --clearsign || {
+  echo "❌ Échec de la signature GPG. Vérifiez votre configuration."
+  exit 1
+}
+
+# === COMMIT ET PUSH ===
+echo "📝 Commit signé du script..."
+git add init-github.sh
+git commit -S -m "✨ Ajout du script d'initialisation GitHub avec SSH + GPG"
+
+echo "🚀 Push vers GitHub..."
 git push -u origin "$BRANCH_NAME"
 
-echo "✅ Initialisation terminée !"
+echo "✅ Initialisation complète et sécurisée !"
+
