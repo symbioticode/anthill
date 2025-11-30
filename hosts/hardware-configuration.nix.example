@@ -1,0 +1,283 @@
+# ============================================================================
+# ANTHILL v1.2 - Hardware Configuration Template
+# ============================================================================
+# Version: 1.2.0
+# Date: 2025-01-15
+# Tags: [hardware, template, example]
+#
+# Description:
+# Template hardware configuration for ANTHILL scouts. This file should NOT
+# be used directly - it serves as a reference for generating machine-specific
+# hardware configurations.
+#
+# IMPORTANT:
+# - This file is NOT included in scout configurations
+# - Each machine must generate its own hardware-configuration.nix
+# - Place generated file at: /etc/nixos/hardware-configuration.nix
+#
+# Usage:
+#   # Generate hardware config for your machine
+#   sudo nixos-generate-config --show-hardware-config > /tmp/hardware.nix
+#   
+#   # Review and customize
+#   vim /tmp/hardware.nix
+#   
+#   # Copy to standard location
+#   sudo cp /tmp/hardware.nix /etc/nixos/hardware-configuration.nix
+#
+# What to Customize:
+#   - Disk UUIDs (auto-detected)
+#   - Network interface names (check with: ip link show)
+#   - CPU model (for microcode)
+#   - Graphics drivers (if needed)
+#   - Storage type (SSD optimizations)
+# ============================================================================
+
+{ config, lib, pkgs, modulesPath, ... }:
+
+{
+  imports = [
+    (modulesPath + "/installer/scan/not-detected.nix")
+  ];
+
+  # ==========================================================================
+  # BOOT CONFIGURATION
+  # ==========================================================================
+  
+  # Kernel modules for boot
+  boot.initrd.availableKernelModules = [
+    "xhci_pci"      # USB 3.0 controller
+    "ahci"          # SATA controller
+    "nvme"          # NVMe SSD
+    "usbhid"        # USB keyboard/mouse
+    "usb_storage"   # USB storage
+    "sd_mod"        # SD card
+  ];
+  
+  boot.initrd.kernelModules = [ ];
+  
+  # Kernel modules loaded at runtime
+  boot.kernelModules = [
+    "kvm-intel"     # KVM for Intel (change to kvm-amd for AMD)
+  ];
+  
+  boot.extraModulePackages = [ ];
+
+  # ==========================================================================
+  # FILESYSTEM CONFIGURATION
+  # ==========================================================================
+  
+  # Root filesystem
+  # IMPORTANT: Replace UUID with your actual disk UUID
+  # Find with: sudo blkid
+  fileSystems."/" = {
+    device = "/dev/disk/by-uuid/XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX";
+    fsType = "ext4";
+    options = [
+      "noatime"     # Don't update access times (SSD optimization)
+    ];
+  };
+  
+  # Boot partition (EFI)
+  fileSystems."/boot" = {
+    device = "/dev/disk/by-uuid/XXXX-XXXX";
+    fsType = "vfat";
+  };
+  
+  # Optional: Separate partition for data/cache
+  # fileSystems."/var/lib/anthill" = {
+  #   device = "/dev/disk/by-uuid/YYYYYYYY-YYYY-YYYY-YYYY-YYYYYYYYYYYY";
+  #   fsType = "ext4";
+  #   options = [ "noatime" ];
+  # };
+
+  # ==========================================================================
+  # SWAP CONFIGURATION
+  # ==========================================================================
+  
+  # Swap partition
+  swapDevices = [
+    {
+      device = "/dev/disk/by-uuid/ZZZZZZZZ-ZZZZ-ZZZZ-ZZZZ-ZZZZZZZZZZZZ";
+    }
+  ];
+  
+  # Or swap file (alternative to partition)
+  # swapDevices = [
+  #   {
+  #     device = "/var/swapfile";
+  #     size = 8192; # 8GB
+  #   }
+  # ];
+
+  # ==========================================================================
+  # NETWORKING HARDWARE
+  # ==========================================================================
+  
+  # Enable DHCP on all ethernet interfaces by default
+  # Individual scout configs will override with static IPs
+  networking.useDHCP = lib.mkDefault true;
+  
+  # Uncomment and customize for your hardware
+  # networking.interfaces.eno1.useDHCP = lib.mkDefault true;
+  # networking.interfaces.wlp3s0.useDHCP = lib.mkDefault true;
+
+  # ==========================================================================
+  # CPU CONFIGURATION
+  # ==========================================================================
+  
+  # CPU microcode updates (choose one)
+  hardware.cpu.intel.updateMicrocode = lib.mkDefault config.hardware.enableRedistributableFirmware;
+  # hardware.cpu.amd.updateMicrocode = lib.mkDefault config.hardware.enableRedistributableFirmware;
+
+  # ==========================================================================
+  # POWER MANAGEMENT
+  # ==========================================================================
+  
+  # Enable power management (adjust for your hardware)
+  powerManagement.cpuFreqGovernor = lib.mkDefault "powersave";
+  # For performance-critical analyzers, consider:
+  # powerManagement.cpuFreqGovernor = lib.mkDefault "performance";
+
+  # ==========================================================================
+  # HARDWARE FEATURES
+  # ==========================================================================
+  
+  # Enable redistributable firmware (WiFi, GPU drivers, etc.)
+  hardware.enableRedistributableFirmware = true;
+  
+  # OpenGL/Vulkan support (if needed for visualization)
+  # hardware.opengl = {
+  #   enable = true;
+  #   driSupport = true;
+  #   driSupport32Bit = true;
+  # };
+  
+  # Sound (usually not needed for servers)
+  # sound.enable = false;
+  # hardware.pulseaudio.enable = false;
+
+  # ==========================================================================
+  # VIRTUALIZATION
+  # ==========================================================================
+  
+  # Enable if this is a VM (Proxmox, VirtualBox, etc.)
+  # virtualisation.hypervGuest.enable = true;  # Hyper-V
+  # virtualisation.virtualbox.guest.enable = true;  # VirtualBox
+  
+  # For Proxmox VMs, ensure these are present:
+  # boot.initrd.availableKernelModules = [ "virtio_pci" "virtio_blk" "virtio_net" ];
+  # boot.kernelModules = [ "virtio_balloon" ];
+
+  # ==========================================================================
+  # STORAGE OPTIMIZATIONS
+  # ==========================================================================
+  
+  # SSD-specific optimizations
+  # services.fstrim.enable = lib.mkDefault true;  # Periodic TRIM
+  
+  # I/O scheduler for SSDs
+  # services.udev.extraRules = ''
+  #   ACTION=="add|change", KERNEL=="sd[a-z]", ATTR{queue/rotational}=="0", ATTR{queue/scheduler}="none"
+  #   ACTION=="add|change", KERNEL=="nvme[0-9]n[0-9]", ATTR{queue/rotational}=="0", ATTR{queue/scheduler}="none"
+  # '';
+}
+
+# ============================================================================
+# CUSTOMIZATION GUIDE
+# ============================================================================
+#
+# 1. Generate Your Hardware Config:
+#    sudo nixos-generate-config --show-hardware-config > /tmp/hardware.nix
+#
+# 2. Compare with This Template:
+#    diff /tmp/hardware.nix hosts/hardware-configuration.nix.example
+#
+# 3. Common Customizations:
+#
+#    a) Network Interface Names (varies by hardware):
+#       - HP ProDesk: often eno1
+#       - Dell OptiPlex: often enp0s31f6
+#       - Proxmox VM: often ens18
+#       - VirtualBox: often enp0s3
+#       Check with: ip link show
+#
+#    b) KVM Module (depends on CPU):
+#       - Intel: boot.kernelModules = [ "kvm-intel" ];
+#       - AMD: boot.kernelModules = [ "kvm-amd" ];
+#       Check with: lscpu | grep Vendor
+#
+#    c) Filesystem Type:
+#       - ext4: Most common, reliable
+#       - xfs: Good for large files
+#       - btrfs: Snapshots, compression
+#       - zfs: Enterprise features (requires extra setup)
+#
+#    d) Swap Size:
+#       - 4GB RAM: 4-8GB swap
+#       - 8GB RAM: 4-8GB swap
+#       - 16GB+ RAM: 4GB swap (or none)
+#
+# 4. VM-Specific Changes:
+#    
+#    For Proxmox VM:
+#    boot.initrd.availableKernelModules = [ 
+#      "virtio_pci" "virtio_blk" "virtio_net" 
+#    ];
+#    
+#    For VirtualBox:
+#    virtualisation.virtualbox.guest.enable = true;
+#    boot.initrd.availableKernelModules = [ "vboxguest" ];
+#
+# 5. Bare Metal HP ProDesk Example:
+#    
+#    boot.initrd.availableKernelModules = [ 
+#      "xhci_pci" "ahci" "nvme" "usbhid" "sd_mod" 
+#    ];
+#    boot.kernelModules = [ "kvm-intel" ];
+#    
+#    fileSystems."/" = {
+#      device = "/dev/disk/by-uuid/[your-uuid]";
+#      fsType = "ext4";
+#    };
+#    
+#    networking.interfaces.eno1.useDHCP = true;
+#
+# 6. Verification After Generation:
+#    
+#    # Check UUIDs match
+#    sudo blkid
+#    
+#    # Check interface names
+#    ip link show
+#    
+#    # Check CPU vendor
+#    lscpu | grep Vendor
+#    
+#    # Test configuration
+#    sudo nixos-rebuild dry-build --flake /etc/nixos/anthill#scout-XX
+#
+# ============================================================================
+# TROUBLESHOOTING
+# ============================================================================
+#
+# Problem: "No such device" on boot
+# Solution: Check UUID in fileSystems."/" matches output of: sudo blkid
+#
+# Problem: Network interface not found
+# Solution: Check interface name with: ip link show
+#           Update scout-XX.nix with correct interface name
+#
+# Problem: Boot hangs at "waiting for device"
+# Solution: Check boot.initrd.availableKernelModules includes your storage controller
+#
+# Problem: KVM not available
+# Solution: Check BIOS virtualization enabled
+#           Verify correct kvm module (kvm-intel vs kvm-amd)
+#
+# For more help, see:
+# - DEBUG-LOG.md Issue #001 (hardware-configuration.nix)
+# - DEBUG-LOG.md Issue #002 (network interfaces)
+# - NixOS Manual: https://nixos.org/manual/nixos/stable/#sec-installation
+#
+# ============================================================================

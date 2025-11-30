@@ -1,0 +1,46 @@
+# Nix
+result
+result-*
+.direnv/
+*.drv
+
+# VM Images
+*.qcow2
+*.vmdk
+*.vdi
+*.ova
+*.ovf
+
+# Logs
+*.log
+logs/
+*.tmp
+
+# Secrets
+secrets/
+.secrets/
+*.env
+*.key
+*-secrets.nix
+
+# Hardware specific
+hardware-configuration.nix
+
+# Temporary files
+*~
+*.swp
+*.swo
+*-old
+*-backup
+*.broken
+*.template
+
+# IDE
+.vscode/
+.idea/
+*.code-workspace
+
+# OS specific
+.DS_Store
+Thumbs.db
+desktop.ini
